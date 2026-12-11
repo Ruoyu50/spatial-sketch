@@ -1,0 +1,28 @@
+# Xcode and SwiftPM build output
+build/
+DerivedData/
+.build/
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+*.ipa
+
+# Per-user Xcode settings
+xcuserdata/
+*.xcuserstate
+
+# Signing material and local credentials
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.key
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# macOS metadata
+.DS_Store

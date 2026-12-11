@@ -1,0 +1,27 @@
+# Directional surface extrusion and Manifold assessment
+
+2026-11-17. Assessment only; **no new backend dependency or free-surface solid UI**. Existing planar extrusion remains supported and its entry is restored.
+
+## Actual current geometry
+
+`FillGeometry.Geometry.indices` describes the canonical front patch. `doubleSided` creates additional display vertices/reversed triangles only for rendering. `SmoothSurface` retains the3D boundary, subdivides, samples a continuous interior and emits a bounded front mesh (<=4096 vertices /6144 triangles). The algorithms are unchanged this turn.
+
+This is useful source data, but current model does not store a validated oriented boundary-halfedge loop or a solid B-rep. `boundaryCount` is the original boundary-sample count, **not the refined boundary loop** after subdivisions append midpoint vertices. Joining only those original indices would leave T-junctions/gaps. Current planar extrusion's render builder duplicates vertices per triangle for face normals; that indexed display mesh alone is not a proven welded manifold.
+
+Current checks validate a simple PCA boundary projection and bounded interpolation. They do **not** validate all volumetric sweep intersections, vertex fans, overlapping caps/sides, or arbitrary directional3D self-intersections. Smooth fallback/approximation warnings are not solid-validity certificates. A patch near the current display triangle cap would exceed the existing solid cap when copied and connected.
+
+## Restricted implementation considered, deferred
+
+A plausible first backend would use a single canonical patch, derive its oriented boundary from indexed edge incidence, prove one connected disk (including vertex-link checks), and translate a copy along an explicitly selected direction. Require a simple injective projection along that direction and a nonzero, consistently oriented sweep; this can exclude many folds/unsafe directions. Connect the **refined** boundary, orient caps/sides by signed volume, verify all edges pair oppositely, and reject side degeneracy or triangle intersections with bounded broad-phase checks. Reserve the copied/interior/side budget before preview; never silently coarsen the approved source surface. Preserve source/parameters and last valid preview on rejection.
+
+The input structure can support such a future backend; it is not inherently impossible. However, the required disk/sweep/self-intersection validation and history/derived-source representation are not present or verified today. Adding a cap-copy renderer would not meet the requested safety contract. This iteration therefore delivers Fill selection and planar-entry/grid repairs, and **defers free-surface solidification** without placeholders. It does not claim normal-offset thickness or a minimum surface, and does not flatten nonplanar input to pass PlanarContour.
+
+## ManifoldCAD official-source review
+
+- [Official introduction](https://manifoldcad.org/docs/html/) and [Manifold class API](https://manifoldcad.org/docs/html/classmanifold_1_1_manifold.html): oriented manifold triangle meshes represent solids; imported data may return an error when it is not manifold. An open patch, or its reversed display copy, is not automatically a solid. The library does not supply the missing arbitrary-patch sweep correspondence/validation merely by being linked.
+- [Repository license](https://raw.githubusercontent.com/elalish/manifold/master/LICENSE): Apache-2.0. An adoption would retain applicable license/notice/attribution requirements; no library code is distributed by this change.
+- [Official build configuration](https://github.com/elalish/manifold/blob/master/CMakeLists.txt): C++17, CMake, optional C FFI; parallel TBB is optional. [Official C header](https://raw.githubusercontent.com/elalish/manifold/master/bindings/c/include/manifold/manifoldc.h) exposes C-compatible mesh construction and owned/borrowed native results. A Swift-facing C module with explicit lifetime/error handling, or a small C++ interop adapter, could isolate the backend from AR coordinates/input/selection.
+- [Official CI workflow inspected](https://raw.githubusercontent.com/elalish/manifold/master/.github/workflows/manifold.yml) includes macOS Intel/Arm jobs; no iOS job was found in that workflow. **macOS arm64 is not proof of iOS arm64 support.** No iOS/simulator binary was built or tested here and no ready supported XCFramework was established from these sources.
+- [CMake Apple toolchain documentation](https://cmake.org/cmake/help/latest/manual/cmake-toolchains.7.html): iOS/iphonesimulator targets can be selected separately. Adoption would require actual iphoneos arm64 and iphonesimulator arm64 builds/tests, plus simulator x86_64 only if an Intel-host workflow is required. Package separately by platform/architecture; never substitute a macOS library or device library for simulator ABI. Pin a release and verify dependencies/SDK/deployment target before integration.
+
+**Decision: do not adopt in this iteration.** Existing local geometry is sufficient for planar/concave positive-negative extrusion and menu recovery. No Boolean operations are requested. New dependency build cost, binary compatibility and validation burden are unjustified for recovering a hidden entry. First-dependency/incremental-dependency timings are N/A because no dependency was fetched or compiled. If adopted later, cache backend artifacts separately and rebuild them only when backend sources/configuration change, never per drag.
